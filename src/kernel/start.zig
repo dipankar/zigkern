@@ -1,29 +1,30 @@
-// start.zig - Stivale2 boot header + 64-bit entry
-
 const kernel = @import("kernel.zig");
+const limine = @import("limine.zig");
 
-// Minimal Stivale2 header (anchor) as per spec: entry_point, stack, flags, tags
-const Stivale2Header = extern struct {
-    entry_point: u64 = 0, // 0 -> use ELF entry (_start via linker)
-    stack: u64 = 0,       // we set RSP manually in _start
-    flags: u64 = 0,
-    tags: u64 = 0,        // no header tags
-};
-
-// Stivale2 header published in special section so Limine can find it
-export var stivale2_header: Stivale2Header linksection(".stivale2hdr") = .{};
+// Limine requests
+var framebuffer_request: limine.FramebufferRequest = .{};
+var memory_map_request: limine.MemoryMapRequest = .{};
 
 // Kernel stack (64 KiB)
 var stack_space: [64 * 1024]u8 = undefined;
 
-// Stivale2 entry point; set up a stack and run kernel
-pub export fn _start(boot_info: *anyopaque) noreturn {
+// Limine entry point; set up a stack and run kernel
+pub export fn _start() noreturn {
     const sp: usize = @intFromPtr(&stack_space) + stack_space.len;
     // Set RSP to our kernel stack
     asm volatile ("mov %[sp], %%rsp" :: [sp] "r" (sp));
 
-    // Pass boot info to kernel
-    kernel.main_with_boot_info(boot_info);
+    // Check if requests were successful
+    if (framebuffer_request.response) |response| {
+        _ = response; // Use response
+    }
+    if (memory_map_request.response) |response| {
+        _ = response; // Use response
+    }
+
+    // Pass boot info to kernel (if needed, adapt kernel.main_with_boot_info)
+    // For now, just call kernel.main()
+    kernel.main();
     // Halt forever after main returns
     while (true) {
         asm volatile ("hlt");

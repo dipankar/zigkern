@@ -1,38 +1,56 @@
-/* linker.ld - Linker script for the kernel */
-
 ENTRY(_start)
 
 SECTIONS
 {
-    . = 0x100000; /* Start at 1MB */
+    . = 1M;
 
-    /* Keep stivale2 header first */
-    .stivale2hdr : {
-        KEEP(*(.stivale2hdr*))
+    /*
+     * Multiboot header must be within first 8KB
+     */
+    .multiboot : ALIGN(4)
+    {
+        KEEP(*(.text.boot))
     }
 
-    /* Text section */
-    .text : {
-        *(.text*)
+    /*
+     * Boot section with text
+     */
+    .text : ALIGN(4K)
+    {
+        *(.text)
+        KEEP(*(.limine_reqs))
     }
 
-    /* Read-only data */
-    .rodata : {
-        *(.rodata*)
+    .rodata : ALIGN(4K)
+    {
+        *(.rodata)
     }
 
-    /* Initialized data */
-    .data : {
-        *(.data*)
+    .data : ALIGN(4K)
+    {
+        *(.data)
     }
 
-    /* Uninitialized data */
-    .bss : {
-        *(.bss*)
+    .bss : ALIGN(4K)
+    {
+        *(.bss)
+    }
+
+    /*
+     * The .common section is for uninitialized global variables.
+     * It is placed after .bss.
+     */
+    .common : ALIGN(4K)
+    {
         *(COMMON)
     }
 
-    /* End of kernel */
-    . = ALIGN(4096);
-    _kernel_end = .;
+    /*
+     * The .eh_frame section is for exception handling information.
+     * It is often placed at the end.
+     */
+    .eh_frame : ALIGN(4K)
+    {
+        *(.eh_frame)
+    }
 }

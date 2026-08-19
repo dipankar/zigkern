@@ -1,41 +1,41 @@
 // arch/x86/io.zig - Basic port I/O helpers
 
+/// Write a byte to an I/O port
 pub inline fn outb(port: u16, value: u8) void {
-    asm volatile ("movw %1, %%dx\nmovb %0, %%al\noutb %%al, %%dx"
+    asm volatile ("outb %[value], %[port]"
         :
-        : [value] "r" (value),
-          [port] "r" (port),
-        : .{ .al = true, .dx = true }
+        : [value] "{al}" (value),
+          [port] "{dx}" (port),
+        : .{ .memory = true }
     );
 }
 
+/// Read a byte from an I/O port
 pub inline fn inb(port: u16) u8 {
-    var out: u8 = 0;
-    asm volatile ("movw %1, %%dx\ninb %%dx, %%al\nmovb %%al, %0"
-        : [out] "=r" (out),
-        : [port] "r" (port),
-        : .{ .al = true, .dx = true }
+    return asm volatile ("inb %[port], %[result]"
+        : [result] "={al}" (-> u8),
+        : [port] "{dx}" (port),
+        : .{ .memory = true }
     );
-    return out;
 }
 
+/// Write a word (16-bit) to an I/O port
 pub inline fn outw(port: u16, value: u16) void {
-    asm volatile ("movw %1, %%dx\nmovw %0, %%ax\noutw %%ax, %%dx"
+    asm volatile ("outw %[value], %[port]"
         :
-        : [value] "r" (value),
-          [port] "r" (port),
-        : .{ .ax = true, .dx = true }
+        : [value] "{ax}" (value),
+          [port] "{dx}" (port),
+        : .{ .memory = true }
     );
 }
 
+/// Read a word (16-bit) from an I/O port
 pub inline fn inw(port: u16) u16 {
-    var out: u16 = 0;
-    asm volatile ("movw %1, %%dx\ninw %%dx, %%ax\nmovw %%ax, %0"
-        : [out] "=r" (out),
-        : [port] "r" (port),
-        : .{ .ax = true, .dx = true }
+    return asm volatile ("inw %[port], %[result]"
+        : [result] "={ax}" (-> u16),
+        : [port] "{dx}" (port),
+        : .{ .memory = true }
     );
-    return out;
 }
 
 pub inline fn halt() noreturn {

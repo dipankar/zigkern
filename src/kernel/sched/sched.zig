@@ -107,11 +107,14 @@ pub const RoundRobinScheduler = struct {
 
 // Global scheduler instance
 var g_scheduler: ?RoundRobinScheduler = null;
+var scheduler_ticks: u32 = 0;
+var current_running: ?usize = null;
 
 // Initialize the global scheduler
 pub fn init_scheduler(allocator: anytype) void {
     _ = allocator;
     g_scheduler = RoundRobinScheduler.init({});
+    scheduler_ticks = 0;
 }
 
 // Create a new thread
@@ -129,3 +132,37 @@ pub fn yield() void {
         scheduler.yield();
     }
 }
+
+// Called from timer interrupt for preemptive scheduling
+pub fn schedule_from_interrupt() void {
+    scheduler_ticks += 1;
+
+    // Schedule every 10 timer ticks (roughly 100ms with 10ms timer)
+    if (scheduler_ticks % 10 == 0) {
+        if (g_scheduler) |*scheduler| {
+            scheduler.schedule();
+        }
+    }
+}
+
+// Get scheduler statistics
+pub fn get_scheduler_stats() SchedulerStats {
+    if (g_scheduler) |*scheduler| {
+        return SchedulerStats{
+            .total_threads = scheduler.count,
+            .current_thread = scheduler.current_thread,
+            .scheduler_ticks = scheduler_ticks,
+        };
+    }
+    return SchedulerStats{
+        .total_threads = 0,
+        .current_thread = null,
+        .scheduler_ticks = scheduler_ticks,
+    };
+}
+
+pub const SchedulerStats = struct {
+    total_threads: usize,
+    current_thread: ?usize,
+    scheduler_ticks: u32,
+};

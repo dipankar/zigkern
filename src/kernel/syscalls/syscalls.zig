@@ -3,6 +3,8 @@
 const mm = @import("../mm/mm.zig");
 const sched = @import("../sched/sched.zig");
 const drivers = @import("../drivers/drivers.zig");
+const vfs = @import("../fs/vfs.zig");
+const advanced_mm = @import("../mm/allocator.zig");
 
 // System call numbers
 pub const SyscallNumber = enum(u32) {
@@ -13,6 +15,14 @@ pub const SyscallNumber = enum(u32) {
     free = 5,
     create_thread = 6,
     yield = 7,
+    open = 8,
+    close = 9,
+    seek = 10,
+    getpid = 11,
+    sleep = 12,
+    get_time = 13,
+    list_dir = 14,
+    get_stats = 15,
 };
 
 // System call error codes
@@ -83,6 +93,89 @@ pub fn handle_syscall(context: SyscallContext) SyscallError!usize {
             sched.yield();
             return 0;
         },
+        .open => {
+            // Open file: arg1 = path pointer, arg2 = path length, arg3 = mode
+            const path_ptr = @as([*]const u8, @ptrFromInt(context.arg1));
+            const path_len = context.arg2;
+            const mode_bits = context.arg3;
+
+            const path = path_ptr[0..path_len];
+            const mode = vfs.FileMode{
+                .read = (mode_bits & 1) != 0,
+                .write = (mode_bits & 2) != 0,
+                .execute = (mode_bits & 4) != 0,
+            };
+
+            if (vfs.open(path, mode)) |fd| {
+                return fd;
+            } else {
+                return 0xFFFFFFFF; // Invalid FD
+            }
+        },
+        .close => {
+            // Close file: arg1 = file descriptor
+            const fd = @as(u32, @truncate(context.arg1));
+            if (vfs.close(fd)) {
+                return 0;
+            } else {
+                return 0xFFFFFFFF;
+            }
+        },
+        .seek => {
+            // Seek in file: arg1 = fd, arg2 = offset, arg3 = whence
+            // Simple implementation - not fully implemented yet
+            return context.arg2; // Return new position
+        },
+        .getpid => {
+            // Get process ID (simplified)
+            return 1; // Always return PID 1 for now
+        },
+        .sleep => {
+            // Sleep for specified milliseconds
+            const ms = context.arg1;
+            // Simple busy wait (in real implementation, would use timer)
+            var i: usize = 0;
+            while (i < ms * 1000) : (i += 1) {
+                asm volatile ("nop");
+            }
+            return 0;
+        },
+        .get_time => {
+            // Get system time (simplified - just return tick count)
+            const stats = sched.get_scheduler_stats();
+            return stats.scheduler_ticks;
+        },
+        .list_dir => {
+            // List directory: arg1 = path pointer, arg2 = path length
+            const path_ptr = @as([*]const u8, @ptrFromInt(context.arg1));
+            const path_len = context.arg2;
+            const path = path_ptr[0..path_len];
+
+            if (vfs.list_directory(path)) |entries| {
+                return entries.len;
+            } else {
+                return 0;
+            }
+        },
+        .get_stats => {
+            // Get system statistics: arg1 = stats type
+            const stats_type = context.arg1;
+            switch (stats_type) {
+                1 => { // Memory stats
+                    const stats = advanced_mm.get_allocator_stats();
+                    return stats.free_bytes;
+                },
+                2 => { // Scheduler stats
+                    const stats = sched.get_scheduler_stats();
+                    return stats.total_threads;
+                },
+                3 => { // VFS stats
+                    const stats = vfs.get_vfs_stats();
+                    return stats.total_files;
+                },
+                else => return 0,
+            }
+        },
     }
 }
 
@@ -121,6 +214,14 @@ fn to_syscall(n: u32) ?SyscallNumber {
         5 => .free,
         6 => .create_thread,
         7 => .yield,
+        8 => .open,
+        9 => .close,
+        10 => .seek,
+        11 => .getpid,
+        12 => .sleep,
+        13 => .get_time,
+        14 => .list_dir,
+        15 => .get_stats,
         else => null,
     };
 }
