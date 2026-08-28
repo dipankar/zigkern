@@ -1,21 +1,65 @@
-# Zig build outputs
-/zig-out/
-/.zig-cache/
+# Build outputs
+build/
+*.bin
+*.o
+*.elf
+*.iso
+*.img
 
-# ISO staging and images
+# Zig cache and outputs
+.zig-cache/
+zig-out/
+zig-cache/
+
+# Compiled kernels
+*_kernel
+*_kernel_*
+advanced_kernel*
+simple_kernel*
+minimal_kernel*
+syscall_kernel*
+debug_step*
+runtime_loader_kernel*
+full_execution_kernel*
+
+# Test binaries
+test_binary
+*_test
+*_32
+redis_*
+tiny_redis*
+mini_redis*
+
+# Debug files
+*.log
+bochsrc.txt
+bochs_debug.log
+bx_enh_dbg.ini
+
+# Temporary files
+*.tmp
+*.temp
+*~
+.DS_Store
+.vscode/
+.idea/
+
+# System files
+Thumbs.db
+*.swp
+*.swo
+
+# Archive and backup
+archive/
+backup/
+
+# Local development
+.env
+.local
+
+# Legacy
 /iso_root/
 /iso/
-/kernel.iso
-/*.iso
-
-# Root-level compiled objects and binaries from experiments
-/*.o
 /boot.bin
 /output.txt
-
-# OS/Editor cruft
-.DS_Store
-Thumbs.db
-
-# Node leftovers (no package.json present)
 /package-lock.json

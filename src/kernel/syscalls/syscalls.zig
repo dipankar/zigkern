@@ -48,14 +48,28 @@ pub const SyscallContext = struct {
 pub fn handle_syscall(context: SyscallContext) SyscallError!usize {
     switch (context.syscall_number) {
         .write => {
-            // Write to console device if available
-            const buffer = @as([*]const u8, @ptrFromInt(context.arg1));
-            const count: usize = context.arg2;
-            const slice = buffer[0..count];
-            if (drivers.find_device("console")) |dev| {
-                return dev.write(slice);
+            // Linux-style write: fd, buffer, count
+            const fd = context.arg1;
+            const buffer = @as([*]const u8, @ptrFromInt(context.arg2));
+            const count: usize = context.arg3;
+
+            // Handle stdout (fd = 1) and stderr (fd = 2) to console
+            if (fd == 1 or fd == 2) {
+                const slice = buffer[0..count];
+                if (drivers.find_device("console")) |dev| {
+                    return dev.write(slice);
+                }
+                return count; // Return count even if no device (for compatibility)
             }
-            return 0;
+
+            // For other file descriptors, use VFS if available
+            const slice = buffer[0..count];
+            const bytes_written = vfs.write(@as(u32, @truncate(fd)), slice);
+            if (bytes_written > 0) {
+                return bytes_written;
+            }
+
+            return 0; // Failed
         },
         .read => {
             // Read from input (not implemented yet)
@@ -204,24 +218,28 @@ pub fn init_syscalls() void {
     // std.debug.print("Syscalls: Initialized\n", .{});
 }
 
-// Map integer to SyscallNumber without std
+// Map integer to SyscallNumber supporting both native and Linux syscalls
 fn to_syscall(n: u32) ?SyscallNumber {
     return switch (n) {
-        1 => .write,
+        // Linux syscall compatibility (for Redis)
+        1 => .exit,     // Linux sys_exit
+        4 => .write,    // Linux sys_write
+
+        // Native ZigKern syscalls (original numbering)
         2 => .read,
-        3 => .exit,
-        4 => .allocate,
-        5 => .free,
-        6 => .create_thread,
-        7 => .yield,
-        8 => .open,
-        9 => .close,
-        10 => .seek,
-        11 => .getpid,
-        12 => .sleep,
-        13 => .get_time,
-        14 => .list_dir,
-        15 => .get_stats,
+        3 => .exit,     // Keep original for backward compatibility
+        5 => .allocate,  // Shifted from 4
+        6 => .free,      // Shifted from 5
+        7 => .create_thread, // Shifted from 6
+        8 => .yield,     // Shifted from 7
+        9 => .open,      // Shifted from 8
+        10 => .close,    // Shifted from 9
+        11 => .seek,     // Shifted from 10
+        12 => .getpid,   // Shifted from 11
+        13 => .sleep,    // Shifted from 12
+        14 => .get_time, // Shifted from 13
+        15 => .list_dir, // Shifted from 14
+        16 => .get_stats, // Shifted from 15
         else => null,
     };
 }

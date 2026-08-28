@@ -2,16 +2,12 @@ ENTRY(_start)
 
 SECTIONS
 {
-    . = 1M;
-
-    /* PVH ELF note section for QEMU x86_64 -kernel support */
-    .note.Xen : ALIGN(4)
-    {
-        KEEP(*(.note.Xen))
-    }
+    /* Kernel starts at 1MB */
+    . = 0x100000;
 
     .text : ALIGN(4K)
     {
+        *(.multiboot)
         *(.text)
     }
 
@@ -27,6 +23,7 @@ SECTIONS
 
     .bss : ALIGN(4K)
     {
+        *(COMMON)
         *(.bss)
     }
 }

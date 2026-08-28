@@ -54,21 +54,25 @@ fn clear_screen() void {
 }
 
 // Kernel entry point
-export fn _start() noreturn {
-    // Set up a simple stack
+export fn _start() callconv(.naked) noreturn {
+    // Set up a proper stack (2MB)
     asm volatile (
-        \\mov $0x7E00, %%esp
+        \\cli
+        \\mov $0x200000, %%esp
+        \\call simple_main
+        \\cli
+        \\hlt_loop:
+        \\hlt
+        \\jmp hlt_loop
     );
+}
 
-    main();
+export fn simple_main() noreturn {
+    clear_screen();
+    print_string("Hello from Simple Zig Kernel!\n\nThis kernel boots directly with QEMU -kernel flag.\nNo bootloaders needed!\n\nKernel is running successfully.");
 
     // Infinite halt loop
     while (true) {
         asm volatile ("hlt");
     }
-}
-
-export fn main() void {
-    clear_screen();
-    print_string("Hello from Simple Zig Kernel!\n\nThis kernel boots directly with QEMU -kernel flag.\nNo bootloaders needed!\n\nKernel is running successfully.");
 }

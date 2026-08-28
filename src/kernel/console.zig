@@ -136,29 +136,14 @@ pub fn print_hex(num: u64) void {
     }
 }
 
-// Simple formatted print function
+// Simple formatted print function (basic implementation)
 pub fn printf(comptime fmt: []const u8, args: anytype) void {
-    comptime var i = 0;
-    inline while (i < fmt.len) : (i += 1) {
-        if (fmt[i] == '{' and i + 1 < fmt.len and fmt[i + 1] == '}') {
-            // Handle argument
-            if (args.len > 0) {
-                const arg = args[0];
-                const T = @TypeOf(arg);
-                switch (@typeInfo(T)) {
-                    .Int => print_number(arg),
-                    .Pointer => |ptr_info| {
-                        if (ptr_info.child == u8) {
-                            print(arg);
-                        }
-                    },
-                    else => print("<unknown>"),
-                }
-                args = args[1..];
-            }
-            i += 1; // Skip the '}'
-        } else {
-            putchar(fmt[i]);
-        }
-    }
+    _ = args; // Ignore for now - just print the format string
+    print(fmt);
+}
+
+// Export function for syscall dispatcher
+pub export fn console_write_raw(ptr: [*]const u8, len: usize) void {
+    const buffer = ptr[0..len];
+    print(buffer);
 }
