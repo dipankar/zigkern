@@ -3,6 +3,48 @@
 const std = @import("std");
 
 pub fn build(b: *std.Build) void {
+    // Framework test module (used by `zig test src/tests/framework_test_suite.zig`)
+    const test_target = b.resolveTargetQuery(.{
+        .cpu_arch = .x86_64,
+        .os_tag = .linux,
+    });
+
+    const test_module = b.createModule(.{
+        .root_source_file = b.path("src/tests/framework_test_suite.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    });
+    test_module.addImport("working_syscalls", b.createModule(.{
+        .root_source_file = b.path("src/modules/working_syscalls.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    }));
+    test_module.addImport("elf_loader", b.createModule(.{
+        .root_source_file = b.path("src/modules/elf_loader_implementation.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    }));
+    test_module.addImport("universal_syscalls", b.createModule(.{
+        .root_source_file = b.path("src/modules/universal_syscalls.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    }));
+    test_module.addImport("syscall_plugins", b.createModule(.{
+        .root_source_file = b.path("src/modules/syscall_plugin_system.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    }));
+    test_module.addImport("web_app_profiles", b.createModule(.{
+        .root_source_file = b.path("src/modules/web_app_profiles.zig"),
+        .target = test_target,
+        .optimize = .Debug,
+    }));
+
+    const test_step = b.step("test", "Run ZigKern framework tests");
+    const framework_tests = b.addTest(.{ .root_module = test_module });
+    const run_tests = b.addRunArtifact(framework_tests);
+    test_step.dependOn(&run_tests.step);
+
     // Kernel executable
     const kernel_target = b.resolveTargetQuery(.{
         .cpu_arch = .x86_64,
@@ -85,33 +127,36 @@ pub fn build(b: *std.Build) void {
     syscalls_module.addImport("mod", modules_module);
     syscalls_module.addImport("memory", memory_module);
 
-    // Modular Redis kernel
-    const kernel_modular_module = b.createModule(.{
-        .root_source_file = b.path("src/kernel/modular_redis_kernel.zig"),
-        .target = kernel_target,
-        .optimize = .Debug,
-    });
-    kernel_modular_module.addImport("limine", limine_module);
-    kernel_modular_module.addImport("config", config_module.createModule());
-    kernel_modular_module.addImport("modules", modules_module);
-    kernel_modular_module.addImport("memory", memory_module);
-    kernel_modular_module.addImport("syscalls", syscalls_module);
-
-    const kernel_modular = b.addExecutable(.{
-        .name = "kernel_modular_redis",
-        .root_module = kernel_modular_module,
-    });
-
-    kernel_modular.setLinkerScript(b.path("simple_linker_64_pvh.ld"));
-
-    // Install modular kernel to zig-out/bin
-    const install_kernel_modular = b.addInstallArtifact(kernel_modular, .{
-        .dest_dir = .{ .override = .{ .custom = "bin" } },
-    });
-
-    // Add build step for modular kernel
-    const modular_step = b.step("kernel-modular", "Build modular Redis-optimized kernel");
-    modular_step.dependOn(&install_kernel_modular.step);
+    // Modular Redis kernel (currently disabled — see note below)
+    //
+    // NOTE: kernel-modular is temporarily disabled. It imports src/modules/syscalls.zig
+    // which relies on std features (HashMap, page_allocator, log, process args) that are
+    // not available in x86_64-freestanding-none on Zig 0.16. A port is tracked as a
+    // follow-up after the primary kernel-universal target is healthy.
+    //
+    // const kernel_modular_module = b.createModule(.{
+    //     .root_source_file = b.path("src/kernel/modular_redis_kernel.zig"),
+    //     .target = kernel_target,
+    //     .optimize = .Debug,
+    // });
+    // kernel_modular_module.addImport("limine", limine_module);
+    // kernel_modular_module.addImport("config", config_module.createModule());
+    // kernel_modular_module.addImport("modules", modules_module);
+    // kernel_modular_module.addImport("memory", memory_module);
+    // kernel_modular_module.addImport("syscalls", syscalls_module);
+    //
+    // const kernel_modular = b.addExecutable(.{
+    //     .name = "kernel_modular_redis",
+    //     .root_module = kernel_modular_module,
+    // });
+    // kernel_modular.setLinkerScript(b.path("simple_linker_64_pvh.ld"));
+    //
+    // const install_kernel_modular = b.addInstallArtifact(kernel_modular, .{
+    //     .dest_dir = .{ .override = .{ .custom = "bin" } },
+    // });
+    //
+    // const modular_step = b.step("kernel-modular", "Build modular Redis-optimized kernel");
+    // modular_step.dependOn(&install_kernel_modular.step);
 
     // Simple modular Redis kernel (working version)
     const kernel_simple_module = b.createModule(.{
@@ -216,4 +261,8 @@ pub fn build(b: *std.Build) void {
         .dest_dir = .{ .override = .{ .custom = "bin" } },
     });
     b.getInstallStep().dependOn(&install_proxy.step);
+
+    // Add build step for proxy server
+    const proxy_step = b.step("proxy", "Build proxy server");
+    proxy_step.dependOn(&install_proxy.step);
 }

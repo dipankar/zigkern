@@ -177,8 +177,6 @@ pub const SyscallPluginRegistry = struct {
     }
 
     fn validate_plugin(self: *SyscallPluginRegistry, plugin: *const SyscallPlugin) bool {
-        _ = self;
-
         // Check for syscall conflicts
         for (plugin.syscalls) |syscall_def| {
             if (self.syscall_to_plugin.contains(syscall_def.number)) {

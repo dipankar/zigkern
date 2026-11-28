@@ -56,6 +56,11 @@ backup/
 # Local development
 .env
 .local
+.claude/
+
+# Python cache
+__pycache__/
+*.pyc
 
 # Legacy
 /iso_root/

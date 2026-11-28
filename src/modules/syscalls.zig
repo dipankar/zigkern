@@ -766,7 +766,7 @@ fn sys_open(args: [6]usize) SyscallResult {
     }
 
     // Initialize file descriptor with validation
-    if (@intCast(new_fd) >= MAX_FDS) {
+    if (@as(usize, @intCast(new_fd)) >= MAX_FDS) {
         log.err("sys_open: Calculated FD {} exceeds maximum {}", .{new_fd, MAX_FDS});
         allocator.free(file_data);
         return SyscallResult{ .err = -24 }; // EMFILE
@@ -873,7 +873,7 @@ fn sys_mprotect(args: [6]usize) SyscallResult {
 // Network syscalls (working implementations)
 fn sys_socket(args: [6]usize) SyscallResult {
     const domain = args[0];
-    const type = args[1];
+    const socket_type = args[1];
     const protocol = args[2];
 
     // Validate parameters
@@ -882,12 +882,12 @@ fn sys_socket(args: [6]usize) SyscallResult {
         return SyscallResult{ .err = -92 }; // EPROTONOSUPPORT
     }
 
-    if (type != SOCK_STREAM && type != SOCK_DGRAM) {
+    if (socket_type != SOCK_STREAM and socket_type != SOCK_DGRAM) {
         log.err("sys_socket: Unsupported socket type {}", .{type});
         return SyscallResult{ .err = -92 }; // EPROTONOSUPPORT
     }
 
-    if (protocol != 0 && protocol != IPPROTO_TCP && protocol != IPPROTO_UDP) {
+    if (protocol != 0 and protocol != IPPROTO_TCP and protocol != IPPROTO_UDP) {
         log.err("sys_socket: Unsupported protocol {}", .{protocol});
         return SyscallResult{ .err = -92 }; // EPROTONOSUPPORT
     }
@@ -895,7 +895,7 @@ fn sys_socket(args: [6]usize) SyscallResult {
     // Auto-select protocol if not specified
     var selected_protocol = protocol;
     if (selected_protocol == 0) {
-        selected_protocol = if (type == SOCK_STREAM) IPPROTO_TCP else IPPROTO_UDP;
+        selected_protocol = if (socket_type == SOCK_STREAM) IPPROTO_TCP else IPPROTO_UDP;
     }
 
     // Find available socket slot
@@ -959,7 +959,7 @@ fn sys_bind(args: [6]usize) SyscallResult {
     const addrlen = args[2];
 
     // Validate socket fd
-    if (sockfd < SOCKET_FD_START || sockfd >= MAX_FDS) {
+    if (sockfd < SOCKET_FD_START or sockfd >= MAX_FDS) {
         log.err("sys_bind: Invalid socket fd {}", .{sockfd});
         return SyscallResult{ .err = -9 }; // EBADF
     }
@@ -978,7 +978,7 @@ fn sys_bind(args: [6]usize) SyscallResult {
     // Find socket in table
     var socket_index: ?usize = null;
     for (0..MAX_SOCKETS) |i| {
-        if (socket_table[i].fd == sockfd && socket_table[i].state != .closed) {
+        if (socket_table[i].fd == sockfd and socket_table[i].state != .closed) {
             socket_index = i;
             break;
         }
@@ -1010,7 +1010,7 @@ fn sys_bind(args: [6]usize) SyscallResult {
 
     log.info("sys_bind: Bound socket {} to port {} (addr: {}.{}.{}.{})", .{
         sockfd,
-        @byteSwap(u16, addr_ptr.sin_port), // Convert from network byte order
+        std.mem.bigToNative(u16, addr_ptr.sin_port), // Convert from network byte order
         addr_ptr.sin_addr[0],
         addr_ptr.sin_addr[1],
         addr_ptr.sin_addr[2],
@@ -1025,13 +1025,13 @@ fn sys_listen(args: [6]usize) SyscallResult {
     const backlog = args[1];
 
     // Validate socket fd
-    if (sockfd < SOCKET_FD_START || sockfd >= MAX_FDS) {
+    if (sockfd < SOCKET_FD_START or sockfd >= MAX_FDS) {
         log.err("sys_listen: Invalid socket fd {}", .{sockfd});
         return SyscallResult{ .err = -9 }; // EBADF
     }
 
     // Validate backlog
-    if (backlog < 0 || backlog > 128) {
+    if (backlog > 128) {
         log.err("sys_listen: Invalid backlog {} (must be 0-128)", .{backlog});
         return SyscallResult{ .err = -22 }; // EINVAL
     }
@@ -1039,7 +1039,7 @@ fn sys_listen(args: [6]usize) SyscallResult {
     // Find socket in table
     var socket_index: ?usize = null;
     for (0..MAX_SOCKETS) |i| {
-        if (socket_table[i].fd == sockfd && socket_table[i].state != .closed) {
+        if (socket_table[i].fd == sockfd and socket_table[i].state != .closed) {
             socket_index = i;
             break;
         }
@@ -1079,7 +1079,7 @@ fn sys_accept(args: [6]usize) SyscallResult {
     const addrlen_ptr = @as([*]u32, @ptrFromInt(args[2]));
 
     // Validate socket fd
-    if (sockfd < SOCKET_FD_START || sockfd >= MAX_FDS) {
+    if (sockfd < SOCKET_FD_START or sockfd >= MAX_FDS) {
         log.err("sys_accept: Invalid socket fd {}", .{sockfd});
         return SyscallResult{ .err = -9 }; // EBADF
     }
@@ -1087,7 +1087,7 @@ fn sys_accept(args: [6]usize) SyscallResult {
     // Find socket in table
     var socket_index: ?usize = null;
     for (0..MAX_SOCKETS) |i| {
-        if (socket_table[i].fd == sockfd && socket_table[i].state != .closed) {
+        if (socket_table[i].fd == sockfd and socket_table[i].state != .closed) {
             socket_index = i;
             break;
         }
@@ -1139,7 +1139,7 @@ fn sys_accept(args: [6]usize) SyscallResult {
         .local_addr = socket.local_addr,
         .remote_addr = SockAddrIn{
             .sin_family = AF_INET,
-            .sin_port = @byteSwap(u16, 54321), // Simulated client port
+            .sin_port = std.mem.nativeToBig(u16, 54321), // Simulated client port
             .sin_addr = .{ 127, 0, 0, 1 }, // Simulated client address
             .sin_zero = undefined,
         },

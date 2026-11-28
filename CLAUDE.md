@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-ZigKern is a universal binary execution framework that transforms any statically-linked Linux binary into a specialized unikernel. The framework provides zero-code-change deployment with extreme performance improvements (10-1000x faster cold starts, 3-10x memory efficiency) and enhanced security (90% attack surface reduction).
+ZigKern is an experimental universal binary execution framework that aims to transform statically-linked Linux x86_64 binaries into specialized unikernels. The project is currently at **Phase 0: baseline build health** — all documented build targets compile and the test suite runs, but real binary execution inside the unikernel is still under development. The aspirational performance numbers (10-1000x faster cold starts, 3-10x memory efficiency, 90% attack-surface reduction) are design targets, not measured results.
 
 ## Core Build Commands
 
@@ -18,15 +18,19 @@ zig build kernel-freestanding    # Freestanding kernel
 zig build kernel-multiboot       # Multiboot-compatible kernel
 zig build kernel-simple          # Simple modular demo
 zig build kernel-redis           # Redis-optimized example
+zig build proxy                  # Host proxy utility
 
-# Run comprehensive test suite
+# Run comprehensive test suite (preferred)
+zig build test
+
+# Legacy direct invocation
 zig test src/tests/framework_test_suite.zig
 ```
 
 ### Development Tools
 ```bash
 # Analyze binary compatibility
-python3 tools/binary_analyzer.py /path/to/binary [--brief]
+python3 tools/binary_analyzer.py /path/to/binary
 
 # Test framework with real system binaries
 ./tools/test_real_binaries.sh
@@ -111,7 +115,7 @@ The framework follows this execution flow:
 4. Test with `binary_analyzer.py` and `test_real_binaries.sh`
 
 ### Performance Characteristics
-The framework targets specific performance metrics:
+The framework is targeting the following metrics; these are design goals, not measured benchmarks:
 - Cold start: 3-200ms (vs 1-5 seconds traditional)
 - Memory usage: 12MB-128MB (vs 200MB-1GB traditional)
 - Syscall overhead: <1000ns (vs context switch overhead)
@@ -132,3 +136,5 @@ The build system (`build.zig`) creates multiple kernel variants with different o
 - Syscall plugins are loaded on-demand based on application requirements
 - Web application profiles include framework-specific memory and performance optimizations
 - Real binary testing validates compatibility with actual system binaries without modification
+- **`kernel-modular` is temporarily disabled** in `build.zig` because it imports `src/modules/syscalls.zig`, which uses `std.HashMap`, `page_allocator`, and other standard-library features not available on `x86_64-freestanding-none` in Zig 0.16
+- The codebase is currently pinned to **Zig 0.16**; earlier or later Zig versions may require additional changes

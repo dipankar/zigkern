@@ -3,12 +3,32 @@
 const console = @import("../console.zig");
 
 // Block header for free list management
-const BlockHeader = packed struct {
+// Note: Zig 0.16 does not allow pointers directly in packed structs, so we store
+// them as usize values and convert via @ptrFromInt when needed.
+const BlockHeader = extern struct {
     size: usize,
     is_free: bool,
-    next: ?*BlockHeader,
-    prev: ?*BlockHeader,
+    next_ptr: usize = 0,
+    prev_ptr: usize = 0,
     magic: u32, // For corruption detection
+
+    pub fn next(self: *BlockHeader) ?*BlockHeader {
+        if (self.next_ptr == 0) return null;
+        return @ptrFromInt(self.next_ptr);
+    }
+
+    pub fn prev(self: *BlockHeader) ?*BlockHeader {
+        if (self.prev_ptr == 0) return null;
+        return @ptrFromInt(self.prev_ptr);
+    }
+
+    pub fn setNext(self: *BlockHeader, ptr: ?*BlockHeader) void {
+        self.next_ptr = if (ptr) |p| @intFromPtr(p) else 0;
+    }
+
+    pub fn setPrev(self: *BlockHeader, ptr: ?*BlockHeader) void {
+        self.prev_ptr = if (ptr) |p| @intFromPtr(p) else 0;
+    }
 };
 
 const MAGIC_NUMBER: u32 = 0xDEADBEEF;
@@ -33,8 +53,8 @@ pub fn init_advanced_allocator() void {
     const initial_block = @as(*BlockHeader, @ptrCast(@alignCast(&heap_memory[0])));
     initial_block.size = HEAP_SIZE - @sizeOf(BlockHeader);
     initial_block.is_free = true;
-    initial_block.next = null;
-    initial_block.prev = null;
+    initial_block.setNext(null);
+    initial_block.setPrev(null);
     initial_block.magic = MAGIC_NUMBER;
 
     free_list_head = initial_block;
@@ -76,7 +96,7 @@ pub fn allocate_advanced(size: usize) ?[]u8 {
             return data_ptr[0..size];
         }
 
-        current = block.next;
+        current = block.next();
     }
 
     return null; // Out of memory
@@ -117,37 +137,37 @@ fn split_block(block: *BlockHeader, size: usize) void {
 
     new_block.size = block.size - size - @sizeOf(BlockHeader);
     new_block.is_free = true;
-    new_block.next = block.next;
-    new_block.prev = block;
+    new_block.setNext(block.next());
+    new_block.setPrev(block);
     new_block.magic = MAGIC_NUMBER;
 
-    if (block.next) |next| {
-        next.prev = new_block;
+    if (block.next()) |next| {
+        next.setPrev(new_block);
     }
 
-    block.next = new_block;
+    block.setNext(new_block);
     block.size = size;
 }
 
 fn coalesce_blocks(block: *BlockHeader) void {
     // Coalesce with next block
-    if (block.next) |next| {
+    if (block.next()) |next| {
         if (next.is_free and blocks_adjacent(block, next)) {
             block.size += next.size + @sizeOf(BlockHeader);
-            block.next = next.next;
-            if (next.next) |next_next| {
-                next_next.prev = block;
+            block.setNext(next.next());
+            if (next.next()) |next_next| {
+                next_next.setPrev(block);
             }
         }
     }
 
     // Coalesce with previous block
-    if (block.prev) |prev| {
+    if (block.prev()) |prev| {
         if (prev.is_free and blocks_adjacent(prev, block)) {
             prev.size += block.size + @sizeOf(BlockHeader);
-            prev.next = block.next;
-            if (block.next) |next| {
-                next.prev = prev;
+            prev.setNext(block.next());
+            if (block.next()) |next| {
+                next.setPrev(prev);
             }
         }
     }
@@ -178,7 +198,7 @@ pub fn get_allocator_stats() AllocatorStats {
             used_blocks += 1;
             used_bytes += block.size;
         }
-        current = block.next;
+        current = block.next();
     }
 
     return AllocatorStats{

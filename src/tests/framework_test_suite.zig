@@ -3,11 +3,11 @@
 
 const std = @import("std");
 const testing = std.testing;
-const working_syscalls = @import("../modules/working_syscalls.zig");
-const elf_loader = @import("../modules/elf_loader_implementation.zig");
-const universal_syscalls = @import("../modules/universal_syscalls.zig");
-const syscall_plugins = @import("../modules/syscall_plugin_system.zig");
-const web_app_profiles = @import("../modules/web_app_profiles.zig");
+const working_syscalls = @import("working_syscalls");
+const elf_loader = @import("elf_loader");
+const universal_syscalls = @import("universal_syscalls");
+const syscall_plugins = @import("syscall_plugins");
+const web_app_profiles = @import("web_app_profiles");
 
 // Test result structure
 const TestResult = struct {
@@ -208,7 +208,7 @@ fn test_memory_management() !void {
 }
 
 fn test_elf_header_parsing() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -230,7 +230,7 @@ fn test_elf_header_parsing() !void {
 }
 
 fn test_elf_binary_loading() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -251,7 +251,7 @@ fn test_elf_binary_loading() !void {
 }
 
 fn test_binary_execution() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -268,7 +268,7 @@ fn test_binary_execution() !void {
 }
 
 fn test_plugin_registry() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -280,7 +280,7 @@ fn test_plugin_registry() !void {
 }
 
 fn test_plugin_configuration() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -295,7 +295,7 @@ fn test_plugin_configuration() !void {
 }
 
 fn test_syscall_plugin_loading() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -321,7 +321,7 @@ fn test_web_framework_detection() !void {
 }
 
 fn test_application_profiles() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -340,7 +340,7 @@ fn test_application_profiles() !void {
 }
 
 fn test_multi_language_support() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -359,7 +359,7 @@ fn test_multi_language_support() !void {
 }
 
 fn test_e2e_deployment() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
@@ -418,7 +418,7 @@ fn test_performance() !void {
 
 // Main test runner
 pub fn main() !void {
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 

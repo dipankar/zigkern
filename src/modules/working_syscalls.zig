@@ -309,8 +309,6 @@ pub fn sys_listen_working(args: [6]usize) universal_syscalls.SyscallResult {
     const fd = @as(i32, @intCast(args[0]));
     const backlog = @as(i32, @intCast(args[1]));
 
-    _ = backlog;
-
     if (fd < 0 or fd >= MAX_FDS or !fd_table[@intCast(fd)].is_open) {
         return .{ .err = -9 }; // EBADF
     }
@@ -396,9 +394,6 @@ pub fn sys_mmap_working(args: [6]usize) universal_syscalls.SyscallResult {
 pub fn sys_munmap_working(args: [6]usize) universal_syscalls.SyscallResult {
     const addr = args[0];
     const length = args[1];
-
-    _ = addr;
-    _ = length;
 
     // In a real implementation, would free the mapped memory
     // For now, just log the operation

@@ -13,7 +13,8 @@ const log = std.log;
 pub export var framebuffer_request: limine.FramebufferRequest = .{};
 pub export var memory_map_request: limine.MemoryMapRequest = .{};
 pub export var hhdm_request: limine.HhdmRequest = .{};
-pub export var kernel_address_request: limine.KernelAddressRequest = .{};
+// KernelAddressRequest is not available in this Limine revision.
+// pub export var kernel_address_request: limine.KernelAddressRequest = .{};
 
 // Kernel configuration for Redis
 const KERNEL_CONFIG = modules.ModuleConfig{
@@ -34,7 +35,7 @@ var module_registry: modules.ModuleRegistry = undefined;
 var memory_module: modules.ZigKernModule = undefined;
 var syscalls_module: modules.ZigKernModule = undefined;
 
-export fn _start() callconv(.C) noreturn {
+export fn _start() callconv(.c) noreturn {
     // Initialize kernel
     kernel_main() catch |err| {
         log.err("Kernel initialization failed: {}", .{err});
@@ -46,7 +47,7 @@ export fn _start() callconv(.C) noreturn {
 }
 
 fn kernel_main() !void {
-    log.info("=== ZigKern Modular Redis Kernel v2.0 ===");
+    log.info("=== ZigKern Modular Redis Kernel v2.0 ===", .{});
     log.info("Architecture: {s}", .{@tagName(KERNEL_CONFIG.target_arch)});
     log.info("Build mode: {s}", .{@tagName(KERNEL_CONFIG.build_mode)});
     log.info("Redis optimizations: {}", .{KERNEL_CONFIG.enable_redis_optimizations});
@@ -69,11 +70,11 @@ fn kernel_main() !void {
     // Display system information
     display_system_info();
 
-    log.info("Kernel initialization complete - ready for Redis binary loading");
+    log.info("Kernel initialization complete - ready for Redis binary loading", .{});
 }
 
 fn init_memory_management() !void {
-    log.info("Initializing memory management...");
+    log.info("Initializing memory management...", .{});
 
     // Get memory information from Limine
     if (memory_map_request.response) |memory_map| {
@@ -103,20 +104,20 @@ fn init_memory_management() !void {
     var fba = std.heap.FixedBufferAllocator.init(&buffer);
     kernel_allocator = fba.allocator();
 
-    log.info("Memory management initialized");
+    log.info("Memory management initialized", .{});
 }
 
 fn init_module_system() !void {
-    log.info("Initializing module system...");
+    log.info("Initializing module system...", .{});
 
     modules.init_module_system(kernel_allocator);
     module_registry = modules.get_global_registry().*;
 
-    log.info("Module system initialized");
+    log.info("Module system initialized", .{});
 }
 
 fn register_core_modules() !void {
-    log.info("Registering core modules...");
+    log.info("Registering core modules...", .{});
 
     // Create module instances
     memory_module = memory_mod.create_module();
@@ -126,13 +127,13 @@ fn register_core_modules() !void {
     try module_registry.register(&memory_module);
     try module_registry.register(&syscalls_module);
 
-    log.info("Core modules registered:");
-    log.info("  - Memory module (buddy allocator)");
-    log.info("  - Syscalls module (Linux compatibility)");
+    log.info("Core modules registered:", .{});
+    log.info("  - Memory module (buddy allocator)", .{});
+    log.info("  - Syscalls module (Linux compatibility)", .{});
 }
 
 fn configure_redis_environment() !void {
-    log.info("Configuring Redis environment...");
+    log.info("Configuring Redis environment...", .{});
 
     // Enable Redis optimizations in syscall layer
     if (syscalls_mod.global_syscall_compat) |*compat| {
@@ -143,32 +144,32 @@ fn configure_redis_environment() !void {
     if (memory_mod.global_allocator) |*allocator| {
         // Pre-allocate Redis-specific memory pools
         _ = allocator.alloc_redis_small() catch {
-            log.warn("Failed to pre-allocate Redis small pool");
+            log.warn("Failed to pre-allocate Redis small pool", .{});
         };
         _ = allocator.alloc_redis_medium() catch {
-            log.warn("Failed to pre-allocate Redis medium pool");
+            log.warn("Failed to pre-allocate Redis medium pool", .{});
         };
     }
 
-    log.info("Redis environment configured");
+    log.info("Redis environment configured", .{});
 }
 
 fn display_system_info() void {
-    log.info("");
-    log.info("=== System Information ===");
+    log.info("", .{});
+    log.info("=== System Information ===", .{});
 
     // Display module information
     const memory_modules = module_registry.get_modules_by_capability(.memory);
     const syscall_modules = module_registry.get_modules_by_capability(.syscalls);
 
-    log.info("Active modules:");
+    log.info("Active modules:", .{});
     log.info("  Memory modules: {}", .{memory_modules.len});
     log.info("  Syscall modules: {}", .{syscall_modules.len});
 
     // Display memory statistics
     if (memory_mod.global_allocator) |*allocator| {
         const stats = allocator.get_stats();
-        log.info("Memory statistics:");
+        log.info("Memory statistics:", .{});
         log.info("  Total pages: {}", .{stats.total_pages});
         log.info("  Free pages: {}", .{stats.free_pages});
         log.info("  Allocated pages: {}", .{stats.allocated_pages});
@@ -179,26 +180,26 @@ fn display_system_info() void {
     // Display syscall statistics
     if (syscalls_mod.global_syscall_compat) |*compat| {
         const stats = compat.get_stats();
-        log.info("Syscall statistics:");
+        log.info("Syscall statistics:", .{});
         log.info("  Registered syscalls: {}", .{stats.total_registered});
         log.info("  Required for Redis: {}", .{stats.required_for_redis});
         log.info("  Safely stubbed: {}", .{stats.stubbed_count});
         log.info("  Redis optimized: {}", .{stats.redis_optimized});
     }
 
-    log.info("");
-    log.info("=== Redis Compatibility Status ===");
-    log.info("✅ Memory management: Buddy allocator ready");
-    log.info("✅ Syscall compatibility: 71 Redis syscalls implemented");
-    log.info("✅ Binary loading: ELF loader framework ready");
-    log.info("⏳ Network stack: Placeholder implementation");
-    log.info("⏳ File system: Minimal implementation pending");
-    log.info("");
+    log.info("", .{});
+    log.info("=== Redis Compatibility Status ===", .{});
+    log.info("✅ Memory management: Buddy allocator ready", .{});
+    log.info("✅ Syscall compatibility: 71 Redis syscalls implemented", .{});
+    log.info("✅ Binary loading: ELF loader framework ready", .{});
+    log.info("⏳ Network stack: Placeholder implementation", .{});
+    log.info("⏳ File system: Minimal implementation pending", .{});
+    log.info("", .{});
 }
 
 fn kernel_loop() noreturn {
-    log.info("Entering kernel main loop...");
-    log.info("Ready to load Redis binary!");
+    log.info("Entering kernel main loop...", .{});
+    log.info("Ready to load Redis binary!", .{});
 
     // Main kernel event loop
     var iteration: u64 = 0;
@@ -232,7 +233,7 @@ fn kernel_loop() noreturn {
 
 // Test functions to demonstrate module capabilities
 fn test_memory_allocation() !void {
-    log.info("Testing memory allocation...");
+    log.info("Testing memory allocation...", .{});
 
     if (memory_mod.global_allocator) |*allocator| {
         // Test Redis-specific allocations
@@ -252,7 +253,7 @@ fn test_memory_allocation() !void {
 }
 
 fn test_syscall_handling() void {
-    log.info("Testing syscall handling...");
+    log.info("Testing syscall handling...", .{});
 
     if (syscalls_mod.global_syscall_compat) |*compat| {
         // Test some Redis-critical syscalls
@@ -272,7 +273,7 @@ fn test_syscall_handling() void {
 
 // Helper functions
 fn halt() noreturn {
-    log.info("System halted");
+    log.info("System halted", .{});
     while (true) {
         asm volatile ("hlt");
     }
@@ -289,8 +290,8 @@ pub fn panic(message: []const u8, stack_trace: ?*std.builtin.StackTrace, ret_add
 
 // Demo function that can be called to test the system
 export fn demo_redis_capabilities() void {
-    log.info("");
-    log.info("=== Demonstrating Redis Capabilities ===");
+    log.info("", .{});
+    log.info("=== Demonstrating Redis Capabilities ===", .{});
 
     test_memory_allocation() catch |err| {
         log.err("Memory allocation test failed: {}", .{err});
@@ -298,6 +299,6 @@ export fn demo_redis_capabilities() void {
 
     test_syscall_handling();
 
-    log.info("Redis capability demonstration complete");
-    log.info("");
+    log.info("Redis capability demonstration complete", .{});
+    log.info("", .{});
 }

@@ -148,22 +148,33 @@ class BinaryAnalyzer:
                 str(self.binary_path), '--help'
             ], capture_output=True, text=True, timeout=10)
 
-            # Parse strace output
+            # Parse strace -c summary table. Example row:
+            #   33.05    0.000158           8        19           mmap
+            # Columns: %time seconds usecs/call calls [errors] syscall
             for line in result.stderr.split('\n'):
-                if '%' in line and 'syscall' not in line:
-                    parts = line.split()
-                    if len(parts) >= 4:
-                        syscall_name = parts[-1]
-                        if syscall_name.isalpha():
-                            syscalls['used_syscalls'].add(syscall_name)
+                parts = line.split()
+                if not parts:
+                    continue
 
-                            # Categorize syscalls
-                            if syscall_name in ['socket', 'bind', 'listen', 'accept', 'connect']:
-                                syscalls['network_activity'] = True
-                            elif syscall_name in ['open', 'read', 'write', 'close']:
-                                syscalls['file_activity'] = True
-                            elif syscall_name in ['mmap', 'munmap', 'brk']:
-                                syscalls['memory_activity'] = True
+                # Skip separator/header/total lines.
+                if parts[0].startswith('-') or parts[0].startswith('%'):
+                    continue
+                if 'syscall' in line or 'total' in line:
+                    continue
+
+                # A data row ends with the syscall name and has at least 4 numeric columns.
+                if len(parts) >= 5:
+                    syscall_name = parts[-1]
+                    if all(p.replace('.', '').replace('-', '').isdigit() for p in parts[-5:-1]):
+                        syscalls['used_syscalls'].add(syscall_name)
+
+                        # Categorize syscalls
+                        if syscall_name in ['socket', 'bind', 'listen', 'accept', 'connect', 'sendto', 'recvfrom']:
+                            syscalls['network_activity'] = True
+                        elif syscall_name in ['open', 'openat', 'read', 'write', 'close', 'fstat', 'stat', 'lseek', 'access']:
+                            syscalls['file_activity'] = True
+                        elif syscall_name in ['mmap', 'munmap', 'brk', 'mprotect']:
+                            syscalls['memory_activity'] = True
 
         except (subprocess.TimeoutExpired, subprocess.CalledProcessError):
             pass  # Some binaries might not run without arguments
@@ -192,27 +203,41 @@ class BinaryAnalyzer:
         result = subprocess.run(['readelf', '-l', str(self.binary_path)],
                               capture_output=True, text=True)
 
+        # Use readelf -Wl for wider, machine-parseable output.
+        result = subprocess.run(['readelf', '-Wl', str(self.binary_path)],
+                                capture_output=True, text=True)
+
         in_headers = False
+        current_segment = None
         for line in result.stdout.split('\n'):
             if 'Program Headers:' in line:
                 in_headers = True
                 continue
-            if in_headers and line.strip():
-                if line.startswith(' ') and ('LOAD' in line or 'INTERP' in line):
-                    parts = line.split()
-                    if len(parts) >= 5:
-                        segment = {
-                            'type': parts[0].strip(),
-                            'offset': parts[1],
-                            'vaddr': parts[2],
-                            'paddr': parts[3],
-                            'filesz': parts[4],
-                            'memsz': parts[5] if len(parts) > 5 else 'N/A'
-                        }
-                        elf_info['program_headers'].append(segment)
+            if not in_headers:
+                continue
+            if not line.strip():
+                continue
+            stripped = line.lstrip()
+            # A segment header line starts with an uppercase type token.
+            known_types = {'PHDR', 'INTERP', 'LOAD', 'DYNAMIC', 'NOTE', 'GNU_PROPERTY', 'GNU_EH_FRAME', 'GNU_STACK', 'GNU_RELRO'}
+            first_token = stripped.split()[0] if stripped else ''
+            if first_token in known_types:
+                parts = line.split()
+                if len(parts) >= 5:
+                    current_segment = {
+                        'type': parts[0].strip(),
+                        'offset': parts[1],
+                        'vaddr': parts[2],
+                        'paddr': parts[3],
+                        'filesz': parts[4],
+                        'memsz': parts[5] if len(parts) > 5 else 'N/A',
+                        'flags': parts[6] if len(parts) > 6 else 'N/A',
+                        'align': parts[7] if len(parts) > 7 else 'N/A',
+                    }
+                    elf_info['program_headers'].append(current_segment)
 
-                        if segment['type'] == 'LOAD':
-                            elf_info['loadable_segments'].append(segment)
+                    if current_segment['type'] == 'LOAD':
+                        elf_info['loadable_segments'].append(current_segment)
 
         return elf_info
 
@@ -274,7 +299,9 @@ class BinaryAnalyzer:
         # Network requirements
         if dynamic_syscalls.get('network_activity') or static_syscalls.get('socket_functions'):
             compatibility['requirements'].append("Network stack: Required")
-            compatibility['recommendations'].append("Use advanced kernel with networking support")
+            compatibility['recommendations'].append("Use kernel-universal or a networking-enabled kernel")
+        else:
+            compatibility['requirements'].append("Network stack: Not required")
 
         compatibility['overall_score'] = max(0, score)
         compatibility['compatible'] = score >= 70

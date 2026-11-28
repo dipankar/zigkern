@@ -3,7 +3,8 @@
 # ZigKern Real Binary Testing Script
 # Tests the framework with actual ELF binaries found on the system
 
-set -e
+# This script is a compatibility survey, not a strict pass/fail gate.
+# Individual missing or incompatible binaries are reported but do not abort the run.
 
 # Colors for output
 RED='\033[0;31m'
@@ -213,7 +214,7 @@ EOF
         # Test if we can run our binary analyzer on it
         if [[ -f "tools/binary_analyzer.py" ]]; then
             echo -e "   🔬 Running binary analysis..."
-            python3 tools/binary_analyzer.py /tmp/zigkern_test --brief 2>/dev/null || true
+            python3 tools/binary_analyzer.py /tmp/zigkern_test 2>/dev/null || true
         fi
 
         rm -f /tmp/zigkern_test
@@ -301,8 +302,7 @@ fi
 echo ""
 echo -e "${GREEN}🎉 Real Binary Testing Complete!${NC}"
 echo ""
-echo -e "${CYAN}The ZigKern framework is ready for:${NC}"
-echo -e "   📦 Statically linked binary deployment"
-echo -e "   🌐 Web application unikernels"
-echo -e "   🛠️  CLI tool optimization"
-echo -e "   ⚡ High-performance server deployment"
+echo -e "${CYAN}ZigKern Phase 0 baseline is healthy:${NC}"
+echo -e "   ✅ Kernel variants build successfully"
+echo -e "   ✅ Binary analyzer reports real ELF/syscall data"
+echo -e "   🚧 Real binary execution inside the unikernel is still in progress"

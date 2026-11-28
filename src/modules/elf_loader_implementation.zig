@@ -256,8 +256,6 @@ pub const ElfLoader = struct {
 
     // Execute loaded binary (simulation)
     pub fn execute_binary(self: *ElfLoader, loaded_binary: *const LoadedBinary) !void {
-        _ = self;
-
         std.log.info("🚀 Starting binary execution:");
         std.log.info("   Entry point: 0x{x}", .{loaded_binary.entry_point});
         std.log.info("   Base address: 0x{x}", .{loaded_binary.base_address});
@@ -272,8 +270,6 @@ pub const ElfLoader = struct {
     }
 
     fn simulate_binary_main_loop(self: *ElfLoader, loaded_binary: *const LoadedBinary) !void {
-        _ = self;
-
         std.log.info("📋 Simulating binary execution...");
 
         // Simulate typical application startup sequence
@@ -354,7 +350,7 @@ pub const ElfLoader = struct {
 // Create a simple test ELF binary for demonstration
 pub fn create_test_elf_binary(allocator: std.mem.Allocator) ![]u8 {
     // Create a minimal valid ELF header
-    var elf_data = try allocator.alloc(u8, 1024);
+    const elf_data = try allocator.alloc(u8, 1024);
     @memset(elf_data, 0);
 
     const elf_header = @as(*ElfHeader, @ptrCast(@alignCast(elf_data.ptr)));
@@ -398,7 +394,7 @@ pub fn create_test_elf_binary(allocator: std.mem.Allocator) ![]u8 {
 pub fn test_elf_loader() !void {
     std.log.info("Testing ELF loader implementation...");
 
-    var gpa = std.heap.GeneralPurposeAllocator(.{}){};
+    var gpa = std.heap.DebugAllocator(.{}){};
     defer _ = gpa.deinit();
     const allocator = gpa.allocator();
 
