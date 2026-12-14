@@ -2,12 +2,14 @@
 
 ## Overview
 
-ZigKern is a universal binary execution framework that runs any statically-linked Linux binary as a high-performance unikernel. The architecture is modular and designed for incremental expansion based on demand.
+ZigKern is an experimental research prototype that aims to run statically-linked Linux binaries as unikernels. This document describes the intended architecture. Most components below exist only as host-side (Linux-hosted) Zig modules or as demos and are **not yet connected inside the kernel**. No Linux binary runs on ZigKern today. Each section notes the current state.
 
 ## Core Components
 
 ### 1. Universal Binary Loader
 **Location**: `src/modules/elf_loader_implementation.zig`
+
+*Current state:* parses x86_64 ELF headers and program headers on the host. Its "execution" step is a simulation that calls the syscall handlers below. No code maps segments or jumps to an entry point inside the kernel yet.
 
 - **ELF parsing and validation**: Supports x86_64 ELF executables
 - **Segment loading**: Maps program segments into memory
@@ -17,7 +19,7 @@ ZigKern is a universal binary execution framework that runs any statically-linke
 ### 2. Modular Syscall System
 **Location**: `src/modules/syscall_plugin_system.zig`
 
-The syscall system uses a plugin architecture with 8 categories:
+The syscall system uses a plugin architecture with 8 categories (37 syscall numbers in total; many handlers are stubs):
 
 - **core_io**: Essential I/O operations (read, write, open, close)
 - **memory**: Memory management (mmap, munmap, brk)
@@ -31,15 +33,17 @@ The syscall system uses a plugin architecture with 8 categories:
 ### 3. Working Syscall Implementations
 **Location**: `src/modules/working_syscalls.zig`
 
-- **File descriptor management**: 256 FD table with proper state tracking
-- **In-memory filesystem**: Configuration files and test data
-- **Network simulation**: Socket operations with port binding
-- **Memory allocator**: 8MB heap with allocation tracking
+- **File descriptor management**: 256-entry FD table with state tracking
+- **In-memory files**: configuration files and test data
+- **Socket bookkeeping**: socket/bind/listen/accept update FD state only; there is no network stack
+- **Memory allocator**: 8MB fixed-buffer heap with allocation tracking
+
+These run as ordinary host code. A separate Linux-numbered dispatch table, `src/syscalls/dispatcher.zig`, is intended for the kernel but is not wired into any build target yet.
 
 ### 4. Web Application Profiles
 **Location**: `src/modules/web_app_profiles.zig`
 
-Predefined configurations for popular web frameworks:
+Static configuration data (memory and syscall hints) for popular web frameworks. These are planning aids and **have not been tested** against the frameworks named:
 
 - **Python**: Flask (32MB), FastAPI (48MB), Django API (64MB)
 - **Ruby**: Sinatra (40MB), Rails API (80MB)
@@ -54,11 +58,13 @@ Predefined configurations for popular web frameworks:
 
 The build system creates multiple kernel variants:
 
-- **kernel-universal**: Universal framework supporting any binary type
-- **kernel-simple**: Simple modular demonstration kernel
-- **kernel-redis**: Redis-optimized kernel example
-- **kernel-freestanding**: Basic freestanding kernel
-- **kernel-multiboot**: Multiboot-compatible kernel
+- **kernel-universal**: demo of the intended load/run flow. It selects a hard-coded profile by binary name and loops; it does not load a binary
+- **kernel-simple**: simple modular demonstration kernel
+- **kernel-redis**: currently fails to build (`src/kernel/redis_integrated_kernel.zig` is missing); despite the name, it does not run Redis
+- **kernel-freestanding**: hobby kernel (`kernel.zig`) with VGA console, allocators, scheduler, in-memory VFS, keyboard and shell
+- **kernel-multiboot**: same hobby kernel behind a Multiboot v1 header
+
+All targets require Zig 0.16.
 
 ## Plugin System Architecture
 
@@ -79,7 +85,7 @@ The build system creates multiple kernel variants:
 └─────────────────────────────────────────────────────────────────┘
 ```
 
-## Memory Layout
+## Memory Layout (planned)
 
 ```
 High Memory
@@ -98,16 +104,18 @@ High Memory
 └─────────────────┘ Low Memory
 ```
 
-## Performance Characteristics
+## Design Goals (not measured)
 
-| Metric | Traditional | ZigKern | Improvement |
-|--------|-------------|---------|-------------|
-| Cold Start | 1-5 seconds | 3-200ms | 10-1000x |
-| Memory Usage | 200MB-1GB | 12MB-128MB | 3-10x |
-| Syscall Overhead | Context switch | <1000ns | 10-100x |
-| Attack Surface | 300+ syscalls | 15-48 syscalls | 90% reduction |
+The figures below are targets that guide the design. They are **not** benchmark results; the repository contains no benchmarks yet.
 
-## Deployment Flow
+| Metric | Target |
+|--------|--------|
+| Cold start | 3-200 ms |
+| Memory footprint | 12-128 MB per app |
+| Syscall overhead | < 1 µs (no user/kernel mode switch) |
+| Exposed syscalls | ~15-48 per app, versus 300+ on Linux |
+
+## Intended Deployment Flow (not yet implemented end-to-end)
 
 1. **Binary Analysis**: Detect application type and requirements
 2. **Plugin Selection**: Enable required syscall plugins
@@ -122,4 +130,4 @@ The modular design enables easy expansion:
 - **New syscalls**: Add to existing plugins or create new categories
 - **New languages**: Create runtime-specific profiles
 - **New platforms**: Extend ELF loader for different architectures
-- **New deployment targets**: Add cloud-specific optimizations
+- **New deployment targets**: e.g. cloud hypervisors, once boot and virtio support exist

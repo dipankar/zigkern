@@ -1,6 +1,8 @@
 # ZigKern Debugging Guide
 
-This guide covers all debugging tools and techniques for developing unikernels with ZigKern.
+This guide covers debugging tools and techniques for developing ZigKern.
+
+> **Note:** parts of this guide were written for an earlier 32-bit layout. Paths such as `build/boot_test.ld`, `src/kernel.zig`, the kernels built by `tools/build_kernel.sh` / `tools/kernel_dev_harness.sh`, and scripts such as `test_redis_compat.sh`, `build_test_app.sh` and `app_test_harness.sh` may no longer exist. The Bochs, QEMU+GDB and triple-fault techniques still apply. Build with `zig build <target>` (Zig 0.16) as described in the [README](../README.md).
 
 ## Debugging Tools Overview
 

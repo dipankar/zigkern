@@ -1,209 +1,110 @@
-# ZigKern - Universal Binary Execution Framework
+# ZigKern
 
-> **Run any statically-linked Linux binary as a high-performance unikernel**
+An experimental x86_64 kernel in Zig, built to explore running statically-linked Linux binaries as unikernels.
 
-ZigKern is a universal binary execution framework that transforms any statically-linked Linux binary into a specialized unikernel. With zero code changes, deploy web applications, databases, CLI tools, and microservices as optimized single-address-space systems.
+![Language: Zig](https://img.shields.io/badge/language-Zig-f7a41d) ![License: MIT](https://img.shields.io/badge/license-MIT-blue)
 
-## 🎯 Key Features
+## Status
 
-- **🚀 Universal Binary Support** - Run ANY statically-linked Linux binary as a unikernel
-- **⚡ Extreme Performance** - 10-1000x faster cold starts, 3-10x memory efficiency
-- **🔧 Modular Syscall System** - Demand-driven syscall expansion with 8 plugin categories
-- **🌐 Web Framework Ready** - Built-in profiles for Flask, Express, Spring Boot, Gin, Actix Web
-- **📦 Zero Code Changes** - Deploy existing applications without modification
-- **🛡️ Enhanced Security** - 90% reduction in attack surface (15-48 syscalls vs 300+)
+**Experimental research prototype.** ZigKern cannot yet run a Linux binary. The repository holds a small hobby kernel, a few host-side building blocks for a Linux-compatible syscall layer, and a demo "universal" kernel that walks through the intended flow without loading or executing anything. Expect rough edges and APIs that change.
 
-## 🏗️ Architecture
+### What works today
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                    Application Binary                           │
-├─────────────────────────────────────────────────────────────────┤
-│                  Binary Type Detection                         │
-├─────────────────────────────────────────────────────────────────┤
-│                   Plugin Registry                              │
-│  ┌──────────────┐ ┌──────────────┐ ┌──────────────┐           │
-│  │   core_io    │ │    memory    │ │   network    │    ...    │
-│  └──────────────┘ └──────────────┘ └──────────────┘           │
-├─────────────────────────────────────────────────────────────────┤
-│                 Syscall Dispatcher                             │
-├─────────────────────────────────────────────────────────────────┤
-│                   ZigKern Core                                 │
-└─────────────────────────────────────────────────────────────────┘
-```
+- **Hobby kernel** (`kernel-freestanding`, `kernel-multiboot` → `src/kernel/kernel.zig`): VGA text console, PIC setup, a bump allocator and a free-list allocator, a round-robin thread scheduler, an in-memory VFS, a PS/2 keyboard driver and a small interactive shell (`help`, `stats`, `mem`, `ls`, `time`). It uses its own internal syscall numbering, called as functions (no `syscall`/`int 0x80` entry yet). GDT and IDT tables are built, but the `lgdt`/`lidt` instructions are still commented out.
+- **Host-side building blocks** (`src/modules/`, compiled for Linux):
+  - x86_64 ELF header and program-header parsing (`elf_loader_implementation.zig`).
+  - Simulated Linux syscall handlers over a 256-entry in-memory file descriptor table: `read`, `write`, `open`, `close`, `socket`, `bind`, `listen`, `accept`, `mmap`, `munmap`, `brk`, `exit` (`working_syscalls.zig`). Sockets are bookkeeping only; there is no network stack.
+  - A syscall plugin registry that groups 37 Linux syscall numbers into 8 categories (core_io, memory, basic_network, filesystem, web_framework, runtime_env, advanced_network, dev_tools). Several handlers are stubs (`syscall_plugin_system.zig`).
+  - A table of application profiles (memory and syscall hints for Flask, Express, Gin and others). These are static data and have not been tested against those frameworks (`web_app_profiles.zig`).
+- **Linux-numbered dispatcher** (`src/syscalls/dispatcher.zig`): a table for read, write, close, stat, fstat, lseek, mmap, munmap, brk, getpid and exit with errno mapping. No build target uses it yet.
+- **Binary analyzer** (`tools/binary_analyzer.py`): reports a binary's ELF layout, dynamic dependencies and syscall usage (static via `objdump`, dynamic via `strace -c`). Its `--generate` option refers to kernel templates that are no longer in the repo, so it does not work.
+- **Host proxy** (`zig build proxy`): a TCP echo server on `127.0.0.1:<port>` (default 8080), a placeholder for future host/guest forwarding.
 
-### Supported Application Types
+### Not working yet
 
-- **🌐 Web Frameworks**: Flask, Express, Spring Boot, Gin, Actix Web, Rails API
-- **🗄️ Databases**: Redis, SQLite, PostgreSQL (statically linked)
-- **🔧 CLI Tools**: Any POSIX-compatible command-line application
-- **🚀 Microservices**: Language-agnostic service deployment
-- **☁️ Cloud Functions**: Serverless application execution
+- Loading and jumping to an ELF entry point inside the kernel. The "universal" kernel (`kernel-universal`) picks a hard-coded profile by binary name, runs a timed loop and halts. Its logger is a no-op, so it produces no output.
+- A real Linux syscall ABI entry point in the kernel, a network stack, block devices and a filesystem.
+- Running Redis, SQLite, web frameworks or any other real application.
+- `zig build test` builds `src/tests/framework_test_suite.zig`, but that file declares no `test` blocks, so no tests run. Its `run_all_tests` runner is not wired in.
+- `zig build kernel-redis` fails: `build.zig` refers to `src/kernel/redis_integrated_kernel.zig`, which is not in the repository. `kernel-modular` is disabled in `build.zig`.
 
-## 🚀 Quick Start
+## Build
 
-### Prerequisites
-```bash
-# Install dependencies
-sudo apt install zig qemu-system-x86 gcc binutils strace file
-```
-
-### Build and Test
-```bash
-# Build the primary universal framework target
-zig build kernel-universal
-
-# Run the framework test suite
-zig build test
-
-# Build all available kernel variants
-zig build kernel-freestanding kernel-multiboot kernel-simple kernel-redis proxy
-
-# Analyze a specific binary
-python3 tools/binary_analyzer.py /bin/ls
-
-# Boot a kernel (when available)
-./tools/kernel_dev_harness.sh
-```
-
-### Example: Deploy a Flask App
-```bash
-# 1. Create static Flask binary
-pip install pyinstaller
-pyinstaller --onefile app.py
-
-# 2. Deploy as unikernel
-python3 tools/binary_analyzer.py dist/app
-zig build kernel-universal
-# 3. Boot with QEMU (app runs automatically)
-```
-
-## 📊 Target Performance
-
-The numbers below are the project's design goals, not measured benchmarks. They will be validated once real binary execution is working end-to-end.
-
-| Metric | Traditional | ZigKern Target | Improvement Target |
-|--------|-------------|----------------|--------------------|
-| Cold Start | 1-5 seconds | 3-200ms | 10-1000x |
-| Memory Usage | 200MB-1GB | 12MB-128MB | 3-10x |
-| Syscall Overhead | Context switch | <1000ns | 10-100x |
-| Attack Surface | 300+ syscalls | 15-48 syscalls | 90% reduction |
-
-## 📁 Project Structure
-
-```
-zigkern/
-├── src/
-│   ├── modules/              # Framework modules
-│   │   ├── universal_binary_loader.zig
-│   │   ├── syscall_plugin_system.zig
-│   │   ├── working_syscalls.zig
-│   │   ├── web_app_profiles.zig
-│   │   └── elf_loader_implementation.zig
-│   ├── kernel/
-│   │   ├── universal_unikernel.zig
-│   │   └── start.zig
-│   └── tests/
-│       └── framework_test_suite.zig
-├── tools/
-│   ├── binary_analyzer.py
-│   ├── test_real_binaries.sh
-│   └── kernel_dev_harness.sh
-├── docs/
-│   ├── architecture.md
-│   └── getting-started.md
-└── build.zig
-```
-
-## 🔧 Core Features
-
-### Universal Binary Support
-- **ELF Parsing**: Complete x86_64 ELF binary analysis and loading
-- **Binary Detection**: Automatic application type identification
-- **Memory Management**: Dynamic heap allocation (8MB-128MB)
-- **Execution Environment**: Full POSIX-like runtime setup
-
-### Modular Syscall System
-- **8 Plugin Categories**: core_io, memory, network, filesystem, web_framework, runtime_env, advanced_network, dev_tools
-- **256 File Descriptors**: Complete FD table with state tracking
-- **Network Simulation**: Socket operations with port binding
-- **Demand-Driven Expansion**: Add syscalls based on application needs
-
-### Application Profiles
-- **Python**: Flask (32MB), FastAPI (48MB), Django API (64MB)
-- **JavaScript**: Express (64MB), Fastify (48MB), Koa (56MB)
-- **Java**: Spring Boot (128MB), Micronaut (64MB), Quarkus (32MB)
-- **Go**: Gin (16MB), Fiber (12MB), Echo (14MB)
-- **Rust**: Actix Web (12MB), Warp (10MB), Rocket (14MB)
-
-## 🎮 Usage Examples
-
-### Development Commands
-```bash
-# Complete test suite
-./tools/kernel_dev_harness.sh all-tests
-
-# Quick development cycle
-./tools/kernel_dev_harness.sh hosted    # Test logic
-./tools/kernel_dev_harness.sh build     # Build kernel
-./tools/kernel_dev_harness.sh bochs     # Debug kernel
-
-# Custom Redis binary
-gcc -m32 -static my_redis.c -o my_redis
-python3 tools/embed_redis.py my_redis src/embedded_binary.zig
-./tools/kernel_dev_harness.sh build
-```
-
-### Basic Redis Operations
-Once the unikernel is running, Redis is available on port 6379:
+Requires **Zig 0.16**. `build.zig` uses the 0.15+ `root_module` API and the proxy uses 0.16's `std.process.Init`/`std.Io`. There is no `build.zig.zon` pinning a version. Earlier or later Zig releases will probably need changes.
 
 ```bash
-# Connect with redis-cli (when networking is enabled)
-redis-cli -h <unikernel-ip> -p 6379
+git clone https://github.com/dipankar/zigkern
+cd zigkern
 
-# Basic operations
-> PING
-PONG
-> SET user:1 john
-OK
-> GET user:1
-"john"
-> HSET session:1 token abc123
-(integer) 1
-> LPUSH queue task1 task2
-(integer) 2
+zig build kernel-universal      # demo "universal" kernel -> zig-out/bin/kernel_universal_framework
+zig build kernel-freestanding   # hobby kernel, Limine-style entry (start.zig)
+zig build kernel-multiboot      # hobby kernel with a Multiboot v1 header
+zig build kernel-simple         # standalone modular demo kernel
+zig build proxy                 # host-side TCP echo server
+zig build test                  # compiles the hosted module (see "Not working yet")
 ```
 
-## 📊 Current Status
+All kernels target `x86_64-freestanding-none`, build in Debug mode and use `simple_linker_64_pvh.ld` to load at 1 MiB. `tools/smoke_test.sh` runs these steps together. Because it also builds `kernel-redis`, it currently fails.
 
-> This project is an early-stage research framework. Many of the components below are partial implementations that compile and pass baseline tests; real binary execution inside a unikernel is still in progress.
+### Running in QEMU
 
-### ✅ Phase 0 — Baseline Build Health (completed)
-- ✅ **Zig 0.16 compatibility** - All primary targets compile with the current Zig toolchain
-- ✅ **Kernel variants build** - `kernel-freestanding`, `kernel-multiboot`, `kernel-simple`, `kernel-redis`, `kernel-universal`, and `proxy`
-- ✅ **Framework test suite runs** - `zig build test` executes the hosted test runner
-- ✅ **Binary analyzer works** - ELF parsing and dynamic `strace -c` syscall detection report real data
-- ⚠️ **`kernel-modular` disabled** - Temporarily disabled because it relies on standard-library features not available on `x86_64-freestanding-none`
+```bash
+./test_qemu.sh
+```
 
-### 🚧 In Progress
-- 🚧 **Binary Execution** - Jump to loaded ELF entry points inside the kernel
-- 🚧 **Network Stack** - Real TCP/IP implementation for the Redis protocol
-- 🚧 **Syscall Completeness** - Expand the minimal syscall set to cover common statically-linked binaries
-- 🚧 **Performance Validation** - Benchmark and optimize cold-start and memory claims
+This builds `kernel-universal` and runs:
 
-### 🎯 Roadmap
-- **Phase 1**: Statically-linked ELF load-and-run in `kernel-universal`
-- **Phase 2**: Networking-enabled kernel with a working TCP/IP path
-- **Phase 3**: End-to-end real binary execution and Redis startup
+```bash
+qemu-system-x86_64 -kernel zig-out/bin/kernel_universal_framework -m 128M -serial stdio -display none -no-reboot
+```
 
-## 🚀 Getting Started
+This path has not been confirmed to boot. QEMU's `-kernel` loader expects a 32-bit Multiboot ELF or an ELF with a PVH note, and the universal kernel has neither. Even if it booted, its logger writes nothing. Booting the hobby kernel needs a Limine or GRUB image, which the repo does not yet provide. `tools/kernel_dev_harness.sh` and `tools/build_kernel.sh` (Bochs and QEMU+GDB workflows, described in [docs/debugging-guide.md](docs/debugging-guide.md)) predate the current layout and point at kernel sources that are no longer in the repo.
 
-See [Getting Started Guide](docs/getting-started.md) for complete setup instructions.
+### Analysing a binary
 
-## 📄 License
+```bash
+python3 tools/binary_analyzer.py /bin/ls          # needs file, readelf, objdump, strace
+python3 tools/binary_analyzer.py /bin/ls --json
+./tools/test_real_binaries.sh                      # survey of binaries on this machine
+```
 
-MIT License - Open source universal binary execution framework.
+## Architecture
 
----
+```
+src/
+├── kernel/
+│   ├── kernel.zig                 # hobby kernel: console, mm, sched, VFS, shell
+│   ├── start.zig, multiboot_start.zig
+│   ├── universal_unikernel.zig    # demo of the intended load/run flow (no real loading)
+│   ├── simple_modular_kernel.zig  # standalone demo kernel
+│   ├── arch/x86/                  # GDT, IDT/PIC, port I/O
+│   ├── mm/, sched/, fs/, drivers/, syscalls/
+│   └── limine.zig                 # Limine boot protocol bindings
+├── modules/                       # host-side ELF loader, syscall plugins, profiles
+├── syscalls/dispatcher.zig        # Linux-numbered dispatch table (not yet wired in)
+├── proxy/proxy.zig                # host TCP echo server
+└── tests/framework_test_suite.zig
+tools/                             # binary analyzer, dev harness, smoke test
+docs/                              # architecture, getting started, debugging
+```
 
-**ZigKern** - Transform any Linux binary into a high-performance unikernel • Built with Zig
+The intended design: analyse a static ELF, select the syscall plugins it needs, map its segments into a single address space, then route its `syscall` instructions to in-kernel handlers. Today these pieces exist separately (the loader and plugins on the host, the kernel on bare metal) and are not yet connected. See [docs/architecture.md](docs/architecture.md).
+
+## Roadmap
+
+1. Load a static x86_64 ELF in-kernel, set up a stack and auxv, and jump to its entry point.
+2. Install a `syscall`/`sysret` entry, port the dispatcher and syscall handlers into the kernel, and run a static "hello world".
+3. Serial console output and an automated QEMU boot test.
+4. virtio-net and a minimal TCP/IP path, then a real server binary (for example Redis).
+5. Measure the project's design goals against Linux and containers. **None of these have been measured:**
+
+| Goal | Target |
+|------|--------|
+| Cold start | 3–200 ms |
+| Memory footprint | 12–128 MB per app |
+| Syscall overhead | < 1 µs (no user/kernel mode switch) |
+| Exposed syscalls | ~15–48 per app, versus 300+ on Linux |
+
+## License
+
+MIT. See [LICENSE](LICENSE).

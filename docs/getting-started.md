@@ -1,23 +1,26 @@
 # Getting Started with ZigKern
 
+> ZigKern is an experimental research prototype and cannot yet run Linux binaries. See the "Status" section of the [README](../README.md).
+
 ## Quick Start
 
 ### Prerequisites
 
-- Zig 0.11+ (latest stable recommended)
+- Zig 0.16 (the build uses 0.16 standard-library APIs; older versions will not work)
 - QEMU for testing
-- GCC for test binary compilation
+- Python 3 plus `file`, `readelf`, `objdump`, `strace` and `ldd` for the binary analyzer
 
 ### Building the Framework
 
 ```bash
-# Build all kernel variants
+# Default install step: multiboot kernel + proxy
 zig build
 
 # Build specific kernel types
-zig build kernel-universal      # Universal framework
+zig build kernel-universal      # Demo of the intended load/run flow
+zig build kernel-freestanding   # Hobby kernel (console, mm, sched, VFS, shell)
 zig build kernel-simple         # Simple modular demo
-zig build kernel-redis          # Redis-optimized example
+# kernel-redis currently fails: its source file is missing from the repo
 ```
 
 ### Testing with Real Binaries
@@ -28,7 +31,7 @@ Test the framework with actual system binaries:
 ./tools/test_real_binaries.sh
 ```
 
-This script analyzes binaries on your system and shows ZigKern compatibility ratings.
+This script analyzes binaries on your system and prints heuristic compatibility ratings. It does not run them on ZigKern.
 
 ### Basic Usage
 
@@ -37,15 +40,9 @@ This script analyzes binaries on your system and shows ZigKern compatibility rat
    python3 tools/binary_analyzer.py /path/to/your/binary
    ```
 
-2. **Build appropriate kernel**: Choose based on your application needs
-   - `kernel-universal`: Best for most applications
-   - `kernel-simple`: For learning and development
-   - `kernel-redis`: Optimized example for Redis-like applications
+2. **Build a kernel**: `zig build kernel-universal`. The kernel cannot yet load your binary; this step only exercises the build.
 
-3. **Test with QEMU**: Boot your kernel with the target binary
-   ```bash
-   ./tools/kernel_dev_harness.sh
-   ```
+3. **Try QEMU**: `./test_qemu.sh` boots `kernel-universal` with `qemu-system-x86_64 -kernel`. This path is unverified: the kernel has no Multiboot or PVH header, and it produces no output yet.
 
 ## Development Workflow
 
@@ -67,20 +64,14 @@ For new web frameworks or application types:
 ### Running Tests
 
 ```bash
-# Build and run comprehensive test suite
+# Compiles the hosted framework module. It currently declares no `test`
+# blocks, so no tests execute yet.
 zig build test
-
-# Test specific components
-zig test src/tests/framework_test_suite.zig
 ```
 
-## Performance Expectations
+## Performance
 
-| Metric | Traditional Container | ZigKern | Improvement |
-|--------|----------------------|---------|-------------|
-| Cold Start | 1-5 seconds | 3-200ms | 10-1000x |
-| Memory Usage | 200MB-1GB | 12MB-128MB | 3-10x |
-| Syscall Overhead | Context switch | <1000ns | 10-100x |
+Nothing has been measured yet. The design targets (cold start, memory, syscall overhead) are listed in the README roadmap.
 
 ## Troubleshooting
 
@@ -93,11 +84,7 @@ zig test src/tests/framework_test_suite.zig
 
 ### Debug Mode
 
-Enable detailed logging by building with debug flags:
-
-```bash
-zig build -Doptimize=Debug
-```
+All targets are already built in Debug mode (`build.zig` hard-codes `.Debug`).
 
 ### Getting Help
 
