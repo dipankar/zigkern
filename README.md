@@ -105,6 +105,12 @@ The intended design: analyse a static ELF, select the syscall plugins it needs, 
 | Syscall overhead | < 1 µs (no user/kernel mode switch) |
 | Exposed syscalls | ~15–48 per app, versus 300+ on Linux |
 
+## Releasing
+
+1. Move the `[Unreleased]` entries in `CHANGELOG.md` into a new `## [X.Y.Z] - YYYY-MM-DD` section.
+2. Tag the release and push the tag: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. The release workflow creates the GitHub Release with that CHANGELOG section as its notes. If the section is missing, the workflow fails.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).
